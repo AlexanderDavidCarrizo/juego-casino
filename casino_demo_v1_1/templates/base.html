@@ -1,0 +1,6 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oro Negro · Demo</title><link rel="stylesheet" href="{{url_for('static',filename='style.css')}}"></head><body>
+<header><a class="brand" href="{{url_for('dashboard') if session.get('uid') else url_for('login')}}">ORO <span>NEGRO</span><small>DEMO 1</small></a>
+{% if session.get('uid') %}<nav><a href="{{url_for('dashboard')}}">Mi panel</a>{% if current_user_role is defined and current_user_role=='player' %}<a href="{{url_for('games')}}">Juegos</a>{% endif %}<a href="{{url_for('history')}}">Movimientos</a><form method="post" action="{{url_for('logout')}}" class="logout"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><button>Salir</button></form></nav>{% endif %}</header>
+<main>{% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="flash {{category}}">{{message}}</div>{% endfor %}{% endwith %}{% block content %}{% endblock %}</main>
+<footer>Demo de entretenimiento · fichas ficticias sin valor monetario</footer></body></html>
