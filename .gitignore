@@ -1,0 +1,15 @@
+.env
+.venv/
+venv/
+.uv-cache/
+.uv-python/
+__pycache__/
+*.py[cod]
+*.sqlite3
+staticfiles/
+backups/
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
+
