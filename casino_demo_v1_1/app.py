@@ -35,6 +35,7 @@ def close_db(exc):
 def init_db():
     conn = sqlite3.connect(DB_PATH)
     conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("PRAGMA busy_timeout=5000")
     conn.executescript("""
     CREATE TABLE IF NOT EXISTS users(
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -72,6 +73,8 @@ def init_db():
     """)
     conn.commit()
     conn.close()
+
+init_db()
 
 def current_user():
     if "uid" not in session:
@@ -357,5 +360,4 @@ def not_found(e):
     return render_template("error.html", code=404, message="No encontramos esa página o cuenta."), 404
 
 if __name__ == "__main__":
-    init_db()
     app.run(host="127.0.0.1", port=5000, debug=False)
