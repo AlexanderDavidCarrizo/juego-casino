@@ -29,7 +29,9 @@ Esta es una demo local para probar cuentas, roles, paneles y una ruleta europea 
 - El panel Juegos es modular para sumar otros títulos en versiones posteriores.
 
 ## Datos de prueba y base de datos
-La base SQLite `casino_demo.sqlite3` se inicializa automáticamente al cargar la aplicación, tanto con `python app.py` como al usar Flask/WSGI. Para empezar de cero, detené el servidor y borrá ese archivo. No se incluyen credenciales predefinidas: el CEO se configura la primera vez.
+La base SQLite `casino_demo.sqlite3` se inicializa automáticamente al cargar la aplicación, tanto con `python app.py` como al usar Flask/WSGI. Por defecto, el archivo queda junto a `app.py`, independientemente de la carpeta desde la que se inicie el servidor. Las cuentas (CEO, administradores y jugadores), sus saldos, los movimientos y las rondas se guardan en esa base y permanecen después de detener o reiniciar la aplicación. SQLite usa registro WAL y confirmaciones durables para recuperarse de una caída del proceso.
+
+Podés definir `DB_PATH` para guardar la base en otra ubicación persistente. Si el servidor se traslada a otra máquina, copiá la base con la aplicación detenida o generá un backup consistente; WAL protege frente a caídas, pero no reemplaza backups ante fallas o pérdida del disco. Para empezar de cero, detené el servidor y borrá el archivo de la base. No se incluyen credenciales predefinidas: el CEO se configura la primera vez.
 
 ## Antes de exponer en internet
 Esto es una demo de desarrollo, no un despliegue de producción. Antes de publicarla se requiere revisión de seguridad, HTTPS, servidor WSGI de producción, cookies seguras, límites de intentos de acceso, monitoreo, backups, política de privacidad y pruebas. No expongas el servidor de desarrollo Flask directamente a internet. No agregues apuestas con dinero, depósitos, retiros o premios canjeables sin asesoramiento legal y las licencias/autorizaciones aplicables en tu jurisdicción.

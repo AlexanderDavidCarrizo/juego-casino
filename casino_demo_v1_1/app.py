@@ -1,6 +1,7 @@
 import os, sqlite3, secrets, random
 from datetime import datetime, timedelta
 from functools import wraps
+from pathlib import Path
 from flask import Flask, g, render_template, request, redirect, url_for, session, flash, abort
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -8,7 +9,9 @@ APP_SECRET = os.environ.get("APP_SECRET")
 if not APP_SECRET:
     # Development convenience only. Set APP_SECRET to a long random value before deployment.
     APP_SECRET = "DEV-ONLY-" + secrets.token_hex(32)
-DB_PATH = os.environ.get("DB_PATH", "casino_demo.sqlite3")
+DB_PATH = Path(os.environ.get(
+    "DB_PATH", Path(__file__).with_name("casino_demo.sqlite3")
+)).expanduser().resolve()
 app = Flask(__name__)
 app.secret_key = APP_SECRET
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax")
@@ -20,10 +23,11 @@ def now_iso():
 
 def db():
     if "db" not in g:
-        g.db = sqlite3.connect(DB_PATH)
+        g.db = sqlite3.connect(DB_PATH, timeout=5)
         g.db.row_factory = sqlite3.Row
         g.db.execute("PRAGMA foreign_keys=ON")
         g.db.execute("PRAGMA busy_timeout=5000")
+        g.db.execute("PRAGMA synchronous=FULL")
     return g.db
 
 @app.teardown_appcontext
@@ -33,9 +37,12 @@ def close_db(exc):
         conn.close()
 
 def init_db():
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     conn.execute("PRAGMA foreign_keys=ON")
     conn.execute("PRAGMA busy_timeout=5000")
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA synchronous=FULL")
     conn.executescript("""
     CREATE TABLE IF NOT EXISTS users(
       id INTEGER PRIMARY KEY AUTOINCREMENT,
