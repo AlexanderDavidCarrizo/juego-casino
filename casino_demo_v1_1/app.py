@@ -2,35 +2,107 @@ import os, secrets, random
 from datetime import datetime, timedelta
 from functools import wraps
 from pathlib import Path
-from sqlcipher3 import dbapi2 as sqlite3
 from flask import Flask, g, render_template, request, redirect, url_for, session, flash, abort
 from werkzeug.security import generate_password_hash, check_password_hash
 
+DATABASE_URL = os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL")
+USE_POSTGRES = bool(DATABASE_URL)
+if USE_POSTGRES:
+    import psycopg
+    from psycopg.pq import TransactionStatus
+    from psycopg.rows import dict_row
+
+    DB_INTEGRITY_ERROR = psycopg.IntegrityError
+    DB_DATABASE_ERROR = psycopg.DatabaseError
+else:
+    from sqlcipher3 import dbapi2 as sqlite3
+
+    DB_INTEGRITY_ERROR = sqlite3.IntegrityError
+    DB_DATABASE_ERROR = sqlite3.DatabaseError
+
 APP_SECRET = os.environ.get("APP_SECRET")
 if not APP_SECRET:
-    # Development convenience only. Set APP_SECRET to a long random value before deployment.
+    if USE_POSTGRES:
+        raise RuntimeError("Definí APP_SECRET como secreto persistente en el entorno de despliegue.")
     APP_SECRET = "DEV-ONLY-" + secrets.token_hex(32)
-DB_ENCRYPTION_KEY = os.environ.get("DB_ENCRYPTION_KEY", "")
-if len(DB_ENCRYPTION_KEY) != 64 or any(
-    char not in "0123456789abcdefABCDEF" for char in DB_ENCRYPTION_KEY
-):
-    raise RuntimeError(
-        "Definí DB_ENCRYPTION_KEY como una clave hexadecimal de 64 caracteres "
-        "y guardala fuera del repositorio."
-    )
+if not USE_POSTGRES:
+    DB_ENCRYPTION_KEY = os.environ.get("DB_ENCRYPTION_KEY", "")
+    if len(DB_ENCRYPTION_KEY) != 64 or any(
+        char not in "0123456789abcdefABCDEF" for char in DB_ENCRYPTION_KEY
+    ):
+        raise RuntimeError(
+            "Definí DB_ENCRYPTION_KEY como una clave hexadecimal de 64 caracteres "
+            "y guardala fuera del repositorio."
+        )
 DEFAULT_DB_PATH = Path(__file__).with_name("casino_demo_encrypted.sqlite3").resolve()
 LEGACY_DB_PATH = Path(__file__).with_name("casino_demo.sqlite3").resolve()
 DB_PATH = Path(os.environ.get("DB_PATH", DEFAULT_DB_PATH)).expanduser().resolve()
 app = Flask(__name__)
 app.secret_key = APP_SECRET
-app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax")
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=USE_POSTGRES,
+)
 
 RED_NUMBERS = {1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36}
 
+class DatabaseConnection:
+    def __init__(self, connection):
+        self.connection = connection
+
+    @property
+    def row_factory(self):
+        return self.connection.row_factory
+
+    @row_factory.setter
+    def row_factory(self, factory):
+        self.connection.row_factory = factory
+
+    @property
+    def in_transaction(self):
+        if USE_POSTGRES:
+            return self.connection.info.transaction_status != TransactionStatus.IDLE
+        return self.connection.in_transaction
+
+    def execute(self, statement, parameters=()):
+        if USE_POSTGRES:
+            statement = statement.replace("?", "%s")
+        return self.connection.execute(statement, parameters)
+
+    def executemany(self, statement, parameters):
+        if USE_POSTGRES:
+            statement = statement.replace("?", "%s")
+        return self.connection.executemany(statement, parameters)
+
+    def commit(self):
+        self.connection.commit()
+
+    def rollback(self):
+        self.connection.rollback()
+
+    def close(self):
+        self.connection.close()
+
+
 def connect_db():
+    if USE_POSTGRES:
+        return DatabaseConnection(psycopg.connect(
+            DATABASE_URL, connect_timeout=10, row_factory=dict_row
+        ))
     conn = sqlite3.connect(DB_PATH, timeout=5)
     conn.execute(f'PRAGMA key = "x\'{DB_ENCRYPTION_KEY}\'"')
-    return conn
+    return DatabaseConnection(conn)
+
+def begin_balance_transaction(conn):
+    if USE_POSTGRES:
+        if not conn.in_transaction:
+            conn.execute("BEGIN")
+    else:
+        conn.execute("BEGIN IMMEDIATE")
+
+def lock_row_clause():
+    return " FOR UPDATE" if USE_POSTGRES else ""
 
 def valid_email(email):
     if len(email) > 254 or any(char.isspace() for char in email):
@@ -44,10 +116,11 @@ def now_iso():
 def db():
     if "db" not in g:
         g.db = connect_db()
-        g.db.row_factory = sqlite3.Row
-        g.db.execute("PRAGMA foreign_keys=ON")
-        g.db.execute("PRAGMA busy_timeout=5000")
-        g.db.execute("PRAGMA synchronous=FULL")
+        if not USE_POSTGRES:
+            g.db.row_factory = sqlite3.Row
+            g.db.execute("PRAGMA foreign_keys=ON")
+            g.db.execute("PRAGMA busy_timeout=5000")
+            g.db.execute("PRAGMA synchronous=FULL")
     return g.db
 
 @app.teardown_appcontext
@@ -57,61 +130,81 @@ def close_db(exc):
         conn.close()
 
 def init_db():
-    if DB_PATH == DEFAULT_DB_PATH and not DB_PATH.exists() and LEGACY_DB_PATH.exists():
+    if (
+        not USE_POSTGRES
+        and DB_PATH == DEFAULT_DB_PATH
+        and not DB_PATH.exists()
+        and LEGACY_DB_PATH.exists()
+    ):
         raise RuntimeError(
             "Se encontró casino_demo.sqlite3 sin cifrar. Detené el servidor y "
             "ejecutá migrate_db.py antes de iniciar la aplicación."
         )
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    if not USE_POSTGRES:
+        DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = connect_db()
-    try:
-        conn.execute("SELECT COUNT(*) FROM sqlite_master").fetchone()
-    except sqlite3.DatabaseError as exc:
-        conn.close()
-        raise RuntimeError(
-            "No se pudo abrir la base cifrada. Verificá DB_ENCRYPTION_KEY; "
-            "si la base todavía es SQLite sin cifrar, ejecutá migrate_db.py."
-        ) from exc
-    conn.execute("PRAGMA foreign_keys=ON")
-    conn.execute("PRAGMA busy_timeout=5000")
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA synchronous=FULL")
-    conn.executescript("""
-    CREATE TABLE IF NOT EXISTS users(
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      public_id TEXT UNIQUE NOT NULL,
-      username TEXT UNIQUE NOT NULL,
-      display_name TEXT NOT NULL,
-      password_hash TEXT NOT NULL,
-      role TEXT NOT NULL CHECK(role IN ('ceo','admin','player')),
-      balance INTEGER NOT NULL DEFAULT 0 CHECK(balance >= 0),
-      active INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL,
-      last_name_change TEXT,
-      last_password_change TEXT
-    );
-    CREATE TABLE IF NOT EXISTS ledger(
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL REFERENCES users(id),
-      actor_id INTEGER REFERENCES users(id),
-      amount INTEGER NOT NULL,
-      reason TEXT NOT NULL,
-      created_at TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS game_rounds(
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL REFERENCES users(id),
-      game TEXT NOT NULL,
-      bet INTEGER NOT NULL,
-      choice TEXT NOT NULL,
-      number INTEGER NOT NULL,
-      color TEXT NOT NULL,
-      payout INTEGER NOT NULL,
-      net_change INTEGER NOT NULL,
-      created_at TEXT NOT NULL
-    );
-    CREATE UNIQUE INDEX IF NOT EXISTS users_username_nocase ON users(username COLLATE NOCASE);
-    """)
+    if not USE_POSTGRES:
+        try:
+            conn.execute("SELECT COUNT(*) FROM sqlite_master").fetchone()
+        except DB_DATABASE_ERROR as exc:
+            conn.close()
+            raise RuntimeError(
+                "No se pudo abrir la base cifrada. Verificá DB_ENCRYPTION_KEY; "
+                "si la base todavía es SQLite sin cifrar, ejecutá migrate_db.py."
+            ) from exc
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute("PRAGMA busy_timeout=5000")
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=FULL")
+
+    id_type = "BIGSERIAL PRIMARY KEY" if USE_POSTGRES else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    ref_type = "BIGINT" if USE_POSTGRES else "INTEGER"
+    amount_type = "BIGINT" if USE_POSTGRES else "INTEGER"
+    schema = [
+        f"""CREATE TABLE IF NOT EXISTS users(
+          id {id_type},
+          public_id TEXT UNIQUE NOT NULL,
+          username TEXT UNIQUE NOT NULL,
+          display_name TEXT NOT NULL,
+          password_hash TEXT NOT NULL,
+          role TEXT NOT NULL CHECK(role IN ('ceo','admin','player')),
+          balance {amount_type} NOT NULL DEFAULT 0 CHECK(balance >= 0),
+          active INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL,
+          last_name_change TEXT,
+          last_password_change TEXT
+        )""",
+        f"""CREATE TABLE IF NOT EXISTS ledger(
+          id {id_type},
+          user_id {ref_type} NOT NULL REFERENCES users(id),
+          actor_id {ref_type} REFERENCES users(id),
+          amount {amount_type} NOT NULL,
+          reason TEXT NOT NULL,
+          created_at TEXT NOT NULL
+        )""",
+        f"""CREATE TABLE IF NOT EXISTS game_rounds(
+          id {id_type},
+          user_id {ref_type} NOT NULL REFERENCES users(id),
+          game TEXT NOT NULL,
+          bet {amount_type} NOT NULL,
+          choice TEXT NOT NULL,
+          number INTEGER NOT NULL,
+          color TEXT NOT NULL,
+          payout {amount_type} NOT NULL,
+          net_change {amount_type} NOT NULL,
+          created_at TEXT NOT NULL
+        )""",
+    ]
+    for statement in schema:
+        conn.execute(statement)
+    if USE_POSTGRES:
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS users_username_nocase ON users(LOWER(username))"
+        )
+    else:
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS users_username_nocase ON users(username COLLATE NOCASE)"
+        )
     conn.commit()
     conn.close()
 
@@ -178,7 +271,7 @@ def setup():
                 db().commit()
                 flash("Perfil CEO creado. Ahora iniciá sesión.", "success")
                 return redirect(url_for("login"))
-            except sqlite3.IntegrityError:
+            except DB_INTEGRITY_ERROR:
                 flash("Ese correo ya está registrado.", "error")
     return render_template("setup.html")
 
@@ -187,7 +280,7 @@ def login():
     if request.method == "POST":
         username = request.form.get("email", request.form.get("username", "")).strip().lower()
         password = request.form.get("password","")
-        u = db().execute("SELECT * FROM users WHERE username=? COLLATE NOCASE", (username,)).fetchone()
+        u = db().execute("SELECT * FROM users WHERE LOWER(username)=LOWER(?)", (username,)).fetchone()
         if u and u["active"] and check_password_hash(u["password_hash"], password):
             session.clear()
             session["uid"] = u["id"]
@@ -236,7 +329,7 @@ def create_user():
             generate_password_hash(password), role, now_iso()))
         db().commit()
         flash("Cuenta creada correctamente.", "success")
-    except sqlite3.IntegrityError:
+    except DB_INTEGRITY_ERROR:
         flash("Ese correo ya está registrado.", "error")
     return redirect(url_for("dashboard"))
 
@@ -257,8 +350,10 @@ def adjust_balance(uid):
     else:
         conn = db()
         try:
-            conn.execute("BEGIN IMMEDIATE")
-            fresh = conn.execute("SELECT balance FROM users WHERE id=?", (uid,)).fetchone()
+            begin_balance_transaction(conn)
+            fresh = conn.execute(
+                "SELECT balance FROM users WHERE id=?" + lock_row_clause(), (uid,)
+            ).fetchone()
             new_balance = fresh["balance"] + amount
             if new_balance < 0:
                 conn.rollback()
@@ -305,7 +400,7 @@ def change_email():
             db().execute("UPDATE users SET username=? WHERE id=?", (email, u["id"]))
             db().commit()
             flash("Correo actualizado.", "success")
-        except sqlite3.IntegrityError:
+        except DB_INTEGRITY_ERROR:
             flash("Ese correo ya está registrado.", "error")
     return redirect(url_for("dashboard"))
 
@@ -370,8 +465,10 @@ def roulette():
             net_change = gross_payout - bet
             conn = db()
             try:
-                conn.execute("BEGIN IMMEDIATE")
-                fresh = conn.execute("SELECT balance,active FROM users WHERE id=?", (u["id"],)).fetchone()
+                begin_balance_transaction(conn)
+                fresh = conn.execute(
+                    "SELECT balance,active FROM users WHERE id=?" + lock_row_clause(), (u["id"],)
+                ).fetchone()
                 if not fresh or not fresh["active"] or bet > fresh["balance"]:
                     conn.rollback()
                     flash("El saldo cambió o la cuenta no está activa. Volvé a intentar.", "error")

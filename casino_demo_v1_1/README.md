@@ -41,10 +41,17 @@ Esta es una demo local para probar cuentas, roles, paneles y una ruleta europea 
 - La ruleta usa un cilindro europeo de 0 a 36: rojo/negro paga 1:1 neto; el cero verde paga 35:1 neto. La apuesta se debita o acredita al resolverse cada ronda y queda en el historial.
 - El panel Juegos es modular para sumar otros títulos en versiones posteriores.
 
-## Datos de prueba y base de datos
-La base cifrada SQLCipher `casino_demo_encrypted.sqlite3` se inicializa automáticamente junto a `app.py`. Cuentas, correos, saldos, movimientos e historial quedan cifrados en disco; las contraseñas se guardan con hash, no en texto plano. La aplicación requiere `DB_ENCRYPTION_KEY` y no inicia con una clave ausente o inválida.
+## Despliegue en Vercel
+Vercel ejecuta Flask como una función sin almacenamiento local persistente. Conectá una base PostgreSQL desde una integración del Marketplace (por ejemplo, Neon o Supabase); el antiguo producto Vercel Postgres ya no está disponible para proyectos nuevos.
 
-La clave de cifrado debe mantenerse fuera del repositorio y respaldarse de forma segura: perderla vuelve irrecuperable la base. Para trasladar o respaldar datos, detené el servidor y protegé también la clave. Podés definir `DB_PATH` para almacenar la base en otro volumen persistente. La migración desde `casino_demo.sqlite3` conserva el archivo original y no lo sobrescribe. No se incluyen credenciales predeterminadas; el CEO se configura la primera vez.
+Configurá el directorio raíz del proyecto como `casino_demo_v1_1`. Configurá `DATABASE_URL` o `POSTGRES_URL` con la URL privada que entrega el proveedor y `APP_SECRET` con un secreto aleatorio persistente. En Vercel, agregá esos valores en **Settings → Environment Variables** para los entornos que uses y volvé a desplegar. No configures `DB_ENCRYPTION_KEY` para este modo: las contraseñas siguen guardándose con hash y el cifrado en reposo/TLS depende de la configuración del proveedor PostgreSQL.
+
+Para pasar los datos existentes, detené la aplicación local, configurá temporalmente `DATABASE_URL` o `POSTGRES_URL` y `APP_SECRET` en tu entorno local y ejecutá `python migrate_to_postgres.py`. El proceso copia perfiles, fichas y movimientos sin modificar `casino_demo.sqlite3`, y se detiene si el destino ya tiene usuarios. Después, verificá el despliegue conectado a esa misma base.
+
+## Datos de prueba y base de datos
+Si `DATABASE_URL` o `POSTGRES_URL` está configurada, la aplicación usa PostgreSQL y no el disco local de la función. Para desarrollo local sin URL de PostgreSQL, se usa SQLCipher en `casino_demo_encrypted.sqlite3`; esa modalidad requiere `DB_ENCRYPTION_KEY`.
+
+Para SQLite, la clave de cifrado debe mantenerse fuera del repositorio y respaldarse de forma segura: perderla vuelve irrecuperable la base. Para PostgreSQL, protegé la URL de conexión y verificá que el proveedor tenga cifrado en reposo y conexiones TLS. No se incluyen credenciales predeterminadas; el CEO se configura la primera vez.
 
 ## Antes de exponer en internet
 Esto es una demo de desarrollo, no un despliegue de producción. Antes de publicarla se requiere revisión de seguridad, HTTPS, servidor WSGI de producción, cookies seguras, límites de intentos de acceso, monitoreo, backups, política de privacidad y pruebas. No expongas el servidor de desarrollo Flask directamente a internet. No agregues apuestas con dinero, depósitos, retiros o premios canjeables sin asesoramiento legal y las licencias/autorizaciones aplicables en tu jurisdicción.
