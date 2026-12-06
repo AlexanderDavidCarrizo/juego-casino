@@ -1,7 +1,8 @@
-import os, sqlite3, secrets, random
+import os, secrets, random
 from datetime import datetime, timedelta
 from functools import wraps
 from pathlib import Path
+from sqlcipher3 import dbapi2 as sqlite3
 from flask import Flask, g, render_template, request, redirect, url_for, session, flash, abort
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -9,21 +10,40 @@ APP_SECRET = os.environ.get("APP_SECRET")
 if not APP_SECRET:
     # Development convenience only. Set APP_SECRET to a long random value before deployment.
     APP_SECRET = "DEV-ONLY-" + secrets.token_hex(32)
-DB_PATH = Path(os.environ.get(
-    "DB_PATH", Path(__file__).with_name("casino_demo.sqlite3")
-)).expanduser().resolve()
+DB_ENCRYPTION_KEY = os.environ.get("DB_ENCRYPTION_KEY", "")
+if len(DB_ENCRYPTION_KEY) != 64 or any(
+    char not in "0123456789abcdefABCDEF" for char in DB_ENCRYPTION_KEY
+):
+    raise RuntimeError(
+        "Definí DB_ENCRYPTION_KEY como una clave hexadecimal de 64 caracteres "
+        "y guardala fuera del repositorio."
+    )
+DEFAULT_DB_PATH = Path(__file__).with_name("casino_demo_encrypted.sqlite3").resolve()
+LEGACY_DB_PATH = Path(__file__).with_name("casino_demo.sqlite3").resolve()
+DB_PATH = Path(os.environ.get("DB_PATH", DEFAULT_DB_PATH)).expanduser().resolve()
 app = Flask(__name__)
 app.secret_key = APP_SECRET
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax")
 
 RED_NUMBERS = {1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36}
 
+def connect_db():
+    conn = sqlite3.connect(DB_PATH, timeout=5)
+    conn.execute(f'PRAGMA key = "x\'{DB_ENCRYPTION_KEY}\'"')
+    return conn
+
+def valid_email(email):
+    if len(email) > 254 or any(char.isspace() for char in email):
+        return False
+    local, separator, domain = email.partition("@")
+    return bool(separator and local and "." in domain and not domain.startswith(".") and not domain.endswith("."))
+
 def now_iso():
     return datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
 
 def db():
     if "db" not in g:
-        g.db = sqlite3.connect(DB_PATH, timeout=5)
+        g.db = connect_db()
         g.db.row_factory = sqlite3.Row
         g.db.execute("PRAGMA foreign_keys=ON")
         g.db.execute("PRAGMA busy_timeout=5000")
@@ -37,8 +57,21 @@ def close_db(exc):
         conn.close()
 
 def init_db():
+    if DB_PATH == DEFAULT_DB_PATH and not DB_PATH.exists() and LEGACY_DB_PATH.exists():
+        raise RuntimeError(
+            "Se encontró casino_demo.sqlite3 sin cifrar. Detené el servidor y "
+            "ejecutá migrate_db.py antes de iniciar la aplicación."
+        )
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
+    conn = connect_db()
+    try:
+        conn.execute("SELECT COUNT(*) FROM sqlite_master").fetchone()
+    except sqlite3.DatabaseError as exc:
+        conn.close()
+        raise RuntimeError(
+            "No se pudo abrir la base cifrada. Verificá DB_ENCRYPTION_KEY; "
+            "si la base todavía es SQLite sin cifrar, ejecutá migrate_db.py."
+        ) from exc
     conn.execute("PRAGMA foreign_keys=ON")
     conn.execute("PRAGMA busy_timeout=5000")
     conn.execute("PRAGMA journal_mode=WAL")
@@ -77,6 +110,7 @@ def init_db():
       net_change INTEGER NOT NULL,
       created_at TEXT NOT NULL
     );
+    CREATE UNIQUE INDEX IF NOT EXISTS users_username_nocase ON users(username COLLATE NOCASE);
     """)
     conn.commit()
     conn.close()
@@ -131,11 +165,11 @@ def setup():
     if count:
         return redirect(url_for("login"))
     if request.method == "POST":
-        username = request.form.get("username","").strip()
+        username = request.form.get("email","").strip().lower()
         password = request.form.get("password","")
         name = request.form.get("name","CEO").strip() or "CEO"
-        if len(username) < 4 or len(password) < 12:
-            flash("El usuario debe tener 4 caracteres y la contraseña al menos 12.", "error")
+        if not valid_email(username) or len(password) < 12:
+            flash("Ingresá un correo válido y una contraseña de al menos 12 caracteres.", "error")
         else:
             try:
                 db().execute("""INSERT INTO users(public_id,username,display_name,password_hash,role,created_at)
@@ -145,15 +179,15 @@ def setup():
                 flash("Perfil CEO creado. Ahora iniciá sesión.", "success")
                 return redirect(url_for("login"))
             except sqlite3.IntegrityError:
-                flash("Ese usuario ya existe.", "error")
+                flash("Ese correo ya está registrado.", "error")
     return render_template("setup.html")
 
 @app.route("/", methods=["GET","POST"])
 def login():
     if request.method == "POST":
-        username = request.form.get("username","").strip()
+        username = request.form.get("email", request.form.get("username", "")).strip().lower()
         password = request.form.get("password","")
-        u = db().execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
+        u = db().execute("SELECT * FROM users WHERE username=? COLLATE NOCASE", (username,)).fetchone()
         if u and u["active"] and check_password_hash(u["password_hash"], password):
             session.clear()
             session["uid"] = u["id"]
@@ -190,11 +224,11 @@ def create_user():
     if actor["role"] == "ceo" and role not in ("admin","player"):
         flash("Rol inválido.", "error")
         return redirect(url_for("dashboard"))
-    username = request.form.get("username","").strip()
+    username = request.form.get("email", request.form.get("username", "")).strip().lower()
     password = request.form.get("password","")
     name = request.form.get("name","").strip() or username
-    if len(username) < 4 or len(password) < 12:
-        flash("Usuario mínimo 4 caracteres y contraseña inicial mínimo 12.", "error")
+    if not valid_email(username) or len(password) < 12:
+        flash("Ingresá un correo válido y una contraseña inicial de al menos 12 caracteres.", "error")
         return redirect(url_for("dashboard"))
     try:
         db().execute("""INSERT INTO users(public_id,username,display_name,password_hash,role,created_at)
@@ -203,7 +237,7 @@ def create_user():
         db().commit()
         flash("Cuenta creada correctamente.", "success")
     except sqlite3.IntegrityError:
-        flash("Ese nombre de usuario ya existe.", "error")
+        flash("Ese correo ya está registrado.", "error")
     return redirect(url_for("dashboard"))
 
 @app.route("/users/<int:uid>/balance", methods=["POST"])
@@ -249,7 +283,30 @@ def user_status(uid):
         abort(403)
     db().execute("UPDATE users SET active=? WHERE id=?", (0 if target["active"] else 1, uid))
     db().commit()
-    flash("Estado de cuenta actualizado.", "success")
+    flash(
+        "Perfil desactivado; se conservaron sus movimientos e historial."
+        if target["active"] else "Perfil reactivado.",
+        "success"
+    )
+    return redirect(url_for("dashboard"))
+
+@app.route("/profile/email", methods=["POST"])
+@login_required
+def change_email():
+    u = current_user()
+    email = request.form.get("email", "").strip().lower()
+    password = request.form.get("password", "")
+    if not check_password_hash(u["password_hash"], password):
+        flash("La contraseña actual no coincide.", "error")
+    elif not valid_email(email):
+        flash("Ingresá un correo válido.", "error")
+    else:
+        try:
+            db().execute("UPDATE users SET username=? WHERE id=?", (email, u["id"]))
+            db().commit()
+            flash("Correo actualizado.", "success")
+        except sqlite3.IntegrityError:
+            flash("Ese correo ya está registrado.", "error")
     return redirect(url_for("dashboard"))
 
 @app.route("/profile/name", methods=["POST"])
@@ -349,7 +406,7 @@ def history():
         rows = db().execute("""SELECT ledger.*, users.public_id, users.username FROM ledger
             JOIN users ON users.id=ledger.user_id ORDER BY ledger.id DESC LIMIT 200""").fetchall()
     else:
-        rows = db().execute("""SELECT ledger.*, users.public_id, users.username FROM ledger
+        rows = db().execute("""SELECT ledger.*, users.public_id FROM ledger
             JOIN users ON users.id=ledger.user_id WHERE users.role='player' ORDER BY ledger.id DESC LIMIT 200""").fetchall()
     return render_template("history.html", rows=rows, user=u)
 
