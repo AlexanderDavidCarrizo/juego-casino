@@ -1,0 +1,16 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Ingresar · Oro Negro{% endblock %}
+{% block content %}
+<section class="login-card card">
+  <p class="eyebrow">CASINO VIRTUAL</p>
+  <h1>Ingresá a tu cuenta</h1>
+  <p class="muted">Las fichas de esta plataforma son ficticias y no tienen valor monetario.</p>
+  <form method="post" class="stack-form">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <button class="button primary" type="submit">Iniciar sesión</button>
+  </form>
+</section>
+{% endblock %}

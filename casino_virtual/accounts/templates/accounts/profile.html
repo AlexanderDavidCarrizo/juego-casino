@@ -1,0 +1,15 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Mi perfil · Oro Negro{% endblock %}
+{% block content %}
+<section class="form-card card">
+  <p class="eyebrow">{{ user.get_role_display|upper }}</p><h1>Mi perfil</h1>
+  <p class="muted">Usuario: {{ user.username }}</p>
+  <form method="post" class="stack-form">
+    {% csrf_token %}
+    {% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
+    <button class="button primary" type="submit">Guardar perfil</button>
+  </form>
+  <p class="muted"><a href="{% url 'accounts:password_change' %}">Cambiar contraseña</a></p>
+  <p class="muted"><a href="{% url 'two_factor:profile' %}">Seguridad en dos pasos</a></p>
+</section>
+{% endblock %}

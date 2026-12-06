@@ -1,0 +1,47 @@
+{% extends 'accounts/base.html' %}
+{% load static %}
+{% block title %}{{ details.title }} · Oro Negro{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'games/games.css' %}">{% endblock %}
+{% block content %}
+<div class="page-heading game-page-heading">
+  <div><p class="eyebrow">{{ details.eyebrow }}</p><h1>{{ details.title }}</h1><p class="muted">{{ details.description }}</p></div>
+  <div class="game-balance"><span>Saldo disponible</span><strong>{{ wallet.balance|floatformat:0 }} fichas</strong></div>
+</div>
+<div class="game-layout">
+  <section class="game-stage card stage-{{ game.code }}" aria-label="Mesa de {{ details.title }}">
+    {% if game.code == 'roulette' %}
+      <div class="roulette-wheel" aria-hidden="true"><span>0</span><span>♠</span><span>◆</span></div>
+      <p class="stage-label">RULETA EUROPEA · 0–36</p>
+      <div class="roulette-colors" aria-hidden="true"><span class="red-chip">ROJO</span><span class="black-chip">NEGRO</span><span class="green-chip">0</span></div>
+    {% elif game.code == 'slots' %}
+      <div class="slot-machine" aria-label="Tres rodillos de tragamonedas"><span class="reel-symbol">7</span><span class="reel-symbol">◆</span><span class="reel-symbol">★</span></div>
+      <p class="stage-label">TRES RODILLOS · PREMIOS POR TRÍO</p>
+      <p class="muted payout-list">7: 12× · ◆: 10× · ★: 5× · campana: 4× · cerezas: 3× · limón: 2×</p>
+    {% else %}
+      <div class="dice-table" aria-hidden="true"><span class="die">⚄</span><span class="die">⚅</span></div>
+      <p class="stage-label">DOS DADOS · 2–12</p>
+      <p class="muted payout-list">Menos de 7: 2× · exactamente 7: 5× · más de 7: 2×</p>
+    {% endif %}
+  </section>
+  <section class="bet-card card">
+    <p class="eyebrow">HACÉ TU APUESTA</p>
+    <p class="muted">Apuesta máxima: {{ max_bet|default:100000 }} fichas</p>
+    <form method="post" class="stack-form bet-form" data-game="{{ game.code }}">
+      {% csrf_token %}{{ form.request_token }}
+      {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+      {% if game.code == 'roulette' %}
+        <div class="field"><label for="{{ form.bet_type.id_for_label }}">{{ form.bet_type.label }}</label>{{ form.bet_type }}{{ form.bet_type.errors }}</div>
+        <div class="field"><label for="{{ form.selection.id_for_label }}">{{ form.selection.label }}</label>{{ form.selection }}{{ form.selection.errors }}</div>
+      {% elif game.code == 'dice' %}
+        <div class="field"><label for="{{ form.bet_type.id_for_label }}">{{ form.bet_type.label }}</label>{{ form.bet_type }}{{ form.bet_type.errors }}</div>
+      {% endif %}
+      <div class="field"><label for="{{ form.amount.id_for_label }}">{{ form.amount.label }}</label>{{ form.amount }}{{ form.amount.errors }}</div>
+      <button class="button primary spin-button" type="submit">{% if game.code == 'slots' %}Girar{% elif game.code == 'dice' %}Lanzar dados{% else %}Girar ruleta{% endif %}</button>
+      <p class="fine-print">El resultado lo determina el servidor. Al confirmar, se descuentan las fichas de tu billetera.</p>
+    </form>
+  </section>
+</div>
+<div class="form-actions game-footer"><a class="button secondary" href="{% url 'games:home' %}">Volver a juegos</a><a class="button secondary" href="{% url 'games:history' %}">Ver historial</a></div>
+{% if game.code == 'roulette' %}{{ selection_options|json_script:'roulette-selection-options' }}{% endif %}
+<script src="{% static 'games/games.js' %}" defer></script>
+{% endblock %}

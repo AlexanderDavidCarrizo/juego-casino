@@ -1,0 +1,10 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Desactivar verificación · Oro Negro{% endblock %}
+{% block content %}
+<section class="form-card card">
+  <p class="eyebrow">SEGURIDAD</p>
+  <h1>Desactivar verificación en dos pasos</h1>
+  <p class="muted">La medida se desactivará para tu cuenta. Podés volver a configurarla cuando quieras.</p>
+  <form method="post" class="form-actions">{% csrf_token %}{{ form.as_p }}<button class="button danger" type="submit">Desactivar</button><a class="button secondary" href="{% url 'two_factor:profile' %}">Cancelar</a></form>
+</section>
+{% endblock %}

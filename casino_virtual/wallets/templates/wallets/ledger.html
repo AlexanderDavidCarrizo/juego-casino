@@ -1,0 +1,16 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Movimientos · Oro Negro{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">BILLETERAS</p><h1>Movimientos de fichas</h1><p class="muted">Registro de solo lectura dentro de tu alcance.</p></div></div>
+<form method="get" class="filter-row ledger-filters">
+  <label for="player">Jugador</label><select id="player" name="player"><option value="">Todos</option>{% for player in players %}<option value="{{ player.pk }}" {% if player_filter == player.pk|stringformat:'s' %}selected{% endif %}>{{ player.username }}</option>{% endfor %}</select>
+  <label for="type">Movimiento</label><select id="type" name="type"><option value="">Todos</option>{% for value,label in type_choices %}<option value="{{ value }}" {% if type_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <button class="button secondary" type="submit">Filtrar</button>
+</form>
+<section class="card ledger-card"><div class="table-scroll"><table><thead><tr><th>Fecha</th><th>Jugador</th><th>Movimiento</th><th>Fichas</th><th>Saldo anterior</th><th>Saldo posterior</th><th>Actor</th><th>Motivo</th></tr></thead><tbody>
+{% for entry in page_obj %}<tr><td>{{ entry.created_at|date:'d/m/Y H:i:s' }}</td><td><a href="{% url 'wallets:account' entry.wallet.owner_id %}">{{ entry.wallet.owner.username }}</a></td><td>{{ entry.get_transaction_type_display }}</td><td>{{ entry.amount }}</td><td>{{ entry.balance_before }}</td><td>{{ entry.balance_after }}</td><td>{{ entry.actor.username|default:'Sistema' }}</td><td>{{ entry.reason }}</td></tr>
+{% empty %}<tr><td class="empty" colspan="8">No hay movimientos para esos filtros.</td></tr>{% endfor %}
+</tbody></table></div>
+{% if page_obj.has_other_pages %}<div class="pagination">{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}{% if player_filter %}&player={{ player_filter }}{% endif %}{% if type_filter %}&type={{ type_filter }}{% endif %}">Anterior</a>{% endif %}<span>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}{% if player_filter %}&player={{ player_filter }}{% endif %}{% if type_filter %}&type={{ type_filter }}{% endif %}">Siguiente</a>{% endif %}</div>{% endif %}
+</section>
+{% endblock %}

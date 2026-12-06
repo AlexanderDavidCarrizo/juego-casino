@@ -1,0 +1,14 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Ajustar billetera · Oro Negro{% endblock %}
+{% block content %}
+<section class="form-card card">
+  <p class="eyebrow">MOVIMIENTO ADMINISTRATIVO</p><h1>{{ player.username }}</h1>
+  <p class="muted">Saldo actual: {{ player.wallet.balance }} fichas. Cada ajuste queda en un historial permanente.</p>
+  <form method="post" class="stack-form">
+    {% csrf_token %}{{ form.operation_id }}
+    {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}{% if field.name != 'operation_id' %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}
+    <div class="form-actions"><button class="button primary" type="submit">Registrar movimiento</button><a class="button secondary" href="{% url 'wallets:account' player.pk %}">Cancelar</a></div>
+  </form>
+</section>
+{% endblock %}

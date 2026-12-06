@@ -1,0 +1,14 @@
+{% extends 'accounts/base.html' %}
+{% load static %}
+{% block title %}Operaciones de juegos · Oro Negro{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'games/games.css' %}">{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">CONTROL DE JUEGO</p><h1>Partidas y resultados</h1><p class="muted">Solo se muestran partidas de los jugadores dentro de tu alcance. Valores en fichas ficticias.</p></div></div>
+<form method="get" class="filter-row ledger-filters"><label for="player">Jugador</label><select id="player" name="player"><option value="">Todos</option>{% for player in players %}<option value="{{ player.pk }}" {% if player_filter == player.pk|stringformat:'s' %}selected{% endif %}>{{ player.username }}</option>{% endfor %}</select><label for="game">Juego</label><select id="game" name="game"><option value="">Todos</option>{% for game in games %}<option value="{{ game.code }}" {% if game_filter == game.code %}selected{% endif %}>{{ game.name }}</option>{% endfor %}</select><button class="button secondary" type="submit">Filtrar</button></form>
+<section class="card ledger-card"><div class="table-scroll"><table><thead><tr><th>Fecha</th><th>Jugador</th><th>Juego</th><th>Apuesta</th><th>Selección</th><th>Resultado generado</th><th>Estado</th><th>Premio</th><th>Neto</th></tr></thead><tbody>
+{% for session in page_obj %}<tr><td>{{ session.played_at|date:'d/m/Y H:i:s' }}</td><td>{{ session.player.username }}</td><td>{{ session.game.name }}</td><td>{{ session.stake }}</td><td>{{ session.bet.get_bet_type_display }} · {{ session.bet.selection }}</td><td>{% if session.game.code == 'roulette' %}{{ session.result.outcome.number }}{% elif session.game.code == 'slots' %}{{ session.result.outcome.reels|join:' · ' }}{% else %}{{ session.result.outcome.dice|join:' + ' }} = {{ session.result.outcome.total }}{% endif %}</td><td>{% if session.bet.won %}Ganada{% else %}Perdida{% endif %}</td><td>{{ session.payout }}</td><td>{{ session.net_result }}</td></tr>
+{% empty %}<tr><td class="empty" colspan="9">No hay partidas para esos filtros.</td></tr>{% endfor %}
+</tbody></table></div>
+{% if page_obj.has_other_pages %}<div class="pagination">{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}{% if player_filter %}&player={{ player_filter }}{% endif %}{% if game_filter %}&game={{ game_filter }}{% endif %}">Anterior</a>{% endif %}<span>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}{% if player_filter %}&player={{ player_filter }}{% endif %}{% if game_filter %}&game={{ game_filter }}{% endif %}">Siguiente</a>{% endif %}</div>{% endif %}
+</section>
+{% endblock %}

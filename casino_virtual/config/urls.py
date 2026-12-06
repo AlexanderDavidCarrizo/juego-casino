@@ -1,7 +1,7 @@
-from django.contrib import admin
 from django.db import DatabaseError, connection
 from django.http import JsonResponse
-from django.urls import path
+from django.shortcuts import redirect
+from django.urls import include, path
 
 
 def health(request):
@@ -13,8 +13,18 @@ def health(request):
     return JsonResponse({"status": "ok", "database": "ok"})
 
 
+def index(request):
+    return redirect("accounts:login")
+
+
 urlpatterns = [
+    path("", index, name="index"),
     path("health/", health, name="health"),
-    path("admin/", admin.site.urls),
+    path("", include("accounts.two_factor_urls")),
+    path("accounts/", include("accounts.urls")),
+    path("wallet/", include("wallets.urls")),
+    path("requests/", include("requests_manager.urls")),
+    path("games/", include("games.urls")),
+    path("audit/", include("audit.urls")),
 ]
 

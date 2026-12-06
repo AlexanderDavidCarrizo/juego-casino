@@ -1,0 +1,19 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Seguridad de la cuenta · Oro Negro{% endblock %}
+{% block content %}
+<section class="form-card card">
+  <p class="eyebrow">SEGURIDAD</p>
+  <h1>Verificación en dos pasos</h1>
+  {% if default_device %}
+    <p class="status active">Activada</p>
+    <p class="muted">Método configurado: app autenticadora.</p>
+    <p class="muted">Códigos de respaldo disponibles: {{ backup_tokens }}</p>
+    <div class="form-actions"><a class="button secondary" href="{% url 'two_factor:backup_tokens' %}">Administrar códigos de respaldo</a>
+      {% if user.role == 'player' %}<a class="button danger" href="{% url 'two_factor:disable' %}">Desactivar</a>{% endif %}
+    </div>
+  {% else %}
+    <p class="muted">Todavía no está activada.</p>
+    <a class="button primary" href="{% url 'two_factor:setup' %}">Configurar app autenticadora</a>
+  {% endif %}
+</section>
+{% endblock %}

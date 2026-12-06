@@ -1,0 +1,18 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Revisar solicitudes · Oro Negro{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">GESTIÓN</p><h1>Solicitudes de fichas</h1><p class="muted">Las cargas acreditan fichas al completarse; los retiros mantienen fichas reservadas hasta resolverse.</p></div></div>
+<form method="get" class="filter-row"><label for="status">Estado</label><select id="status" name="status"><option value="">Todos</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="button secondary" type="submit">Filtrar</button></form>
+<section class="card ledger-card">
+  <div class="section-heading"><h2>Cargas</h2></div>
+  <div class="table-scroll"><table><thead><tr><th>Jugador</th><th>Fecha</th><th>Fichas</th><th>Estado</th><th>Revisar</th></tr></thead><tbody>
+    {% for item in deposits %}<tr><td>{{ item.player.username }}</td><td>{{ item.created_at|date:'d/m/Y H:i' }}</td><td>{{ item.amount }}</td><td>{{ item.get_status_display }}</td><td><a href="{% url 'requests_manager:review_deposit' item.pk %}">Abrir</a></td></tr>{% empty %}<tr><td class="empty" colspan="5">No hay solicitudes de carga.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<section class="card ledger-card request-section">
+  <div class="section-heading"><h2>Retiros</h2></div>
+  <div class="table-scroll"><table><thead><tr><th>Jugador</th><th>Fecha</th><th>Fichas</th><th>Estado</th><th>Revisar</th></tr></thead><tbody>
+    {% for item in withdrawals %}<tr><td>{{ item.player.username }}</td><td>{{ item.created_at|date:'d/m/Y H:i' }}</td><td>{{ item.amount }}</td><td>{{ item.get_status_display }}</td><td><a href="{% url 'requests_manager:review_withdrawal' item.pk %}">Abrir</a></td></tr>{% empty %}<tr><td class="empty" colspan="5">No hay solicitudes de retiro.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

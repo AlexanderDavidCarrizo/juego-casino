@@ -1,0 +1,13 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Desactivar cuenta · Oro Negro{% endblock %}
+{% block content %}
+<section class="form-card card">
+  <p class="eyebrow">BAJA LÓGICA</p><h1>Desactivar {{ account.username }}</h1>
+  <p class="muted">La cuenta perderá acceso y su historial permanecerá guardado.</p>
+  <form method="post" class="form-actions">
+    {% csrf_token %}
+    <button class="button danger" type="submit">Confirmar desactivación</button>
+    <a class="button secondary" href="{% url 'accounts:home' %}">Cancelar</a>
+  </form>
+</section>
+{% endblock %}

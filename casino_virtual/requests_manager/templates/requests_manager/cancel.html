@@ -1,0 +1,9 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Cancelar solicitud · Oro Negro{% endblock %}
+{% block content %}
+<section class="form-card card">
+  <p class="eyebrow">CANCELAR</p><h1>Solicitud de {{ chip_request.amount }} fichas</h1>
+  {% if kind == 'withdrawal' %}<p class="muted">Las fichas reservadas volverán a tu saldo disponible.</p>{% endif %}
+  <form method="post" class="form-actions">{% csrf_token %}<button class="button danger" type="submit">Confirmar cancelación</button><a class="button secondary" href="{% url 'requests_manager:mine' %}">Volver</a></form>
+</section>
+{% endblock %}

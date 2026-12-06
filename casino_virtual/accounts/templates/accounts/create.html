@@ -1,0 +1,12 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Crear cuenta · Oro Negro{% endblock %}
+{% block content %}
+<section class="form-card card">
+  <p class="eyebrow">GESTIÓN</p><h1>Crear cuenta</h1>
+  <form method="post" class="stack-form">
+    {% csrf_token %}
+    {% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
+    <div class="form-actions"><button class="button primary" type="submit">Crear cuenta</button><a class="button secondary" href="{% url 'accounts:home' %}">Cancelar</a></div>
+  </form>
+</section>
+{% endblock %}

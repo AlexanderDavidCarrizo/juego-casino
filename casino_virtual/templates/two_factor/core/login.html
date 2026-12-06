@@ -1,0 +1,44 @@
+{% extends 'accounts/base.html' %}
+{% load two_factor_tags %}
+{% block title %}Verificación segura · Oro Negro{% endblock %}
+{% block content %}
+<section class="login-card card">
+  <p class="eyebrow">ACCESO SEGURO</p>
+  {% if wizard.steps.current == 'auth' %}
+    <h1>Ingresá a tu cuenta</h1>
+    <p class="muted">Las fichas de esta plataforma son ficticias y no tienen valor monetario.</p>
+  {% elif wizard.steps.current == 'token' %}
+    <h1>Verificá tu identidad</h1>
+    <p class="muted">Ingresá el código de seis dígitos de tu app autenticadora.</p>
+  {% elif wizard.steps.current == 'backup' %}
+    <h1>Usá un código de respaldo</h1>
+    <p class="muted">Cada código de respaldo se puede utilizar una sola vez.</p>
+  {% endif %}
+  <form action="" method="post" class="stack-form">
+    {% csrf_token %}
+    {{ wizard.management_form }}
+    {% if wizard.form.non_field_errors %}<div class="form-errors">{{ wizard.form.non_field_errors }}</div>{% endif %}
+    {% for hidden_field in wizard.form.hidden_fields %}{{ hidden_field }}{% endfor %}
+    {% for field in wizard.form.visible_fields %}
+      <div class="field">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}{{ field.errors }}
+      </div>
+    {% endfor %}
+    {% if other_devices %}
+      <div class="form-actions">
+        {% for other in other_devices %}
+          <button class="button secondary" name="challenge_device" value="{{ other.persistent_id }}" type="submit">{{ other|as_action }}</button>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% if backup_tokens %}
+      <button class="link-button" name="wizard_goto_step" type="submit" value="backup">Ingresar con un código de respaldo</button>
+    {% endif %}
+    <div class="form-actions">
+      {% if wizard.steps.prev %}<button class="button secondary" name="wizard_goto_step" type="submit" value="{{ wizard.steps.prev }}">Volver</button>{% endif %}
+      <button class="button primary" type="submit">Continuar</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

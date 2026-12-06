@@ -1,0 +1,10 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Auditoría · Oro Negro{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">REGISTRO DE SEGURIDAD</p><h1>Auditoría</h1><p class="muted">Historial de solo lectura y dentro de tu alcance.</p></div></div>
+<section class="card ledger-card"><div class="table-scroll"><table><thead><tr><th>Fecha</th><th>Actor</th><th>Acción</th><th>Elemento</th><th>Jugador</th><th>Detalles</th><th>IP</th></tr></thead><tbody>
+{% for entry in page_obj %}<tr><td>{{ entry.created_at|date:'d/m/Y H:i:s' }}</td><td>{{ entry.actor.username }}</td><td>{{ entry.action }}</td><td>{{ entry.object_type }} #{{ entry.object_id }}</td><td>{{ entry.subject.username|default:'—' }}</td><td>{{ entry.details }}</td><td>{{ entry.remote_addr|default:'—' }}</td></tr>
+{% empty %}<tr><td class="empty" colspan="7">Todavía no hay acciones registradas.</td></tr>{% endfor %}
+</tbody></table></div>
+{% if page_obj.has_other_pages %}<div class="pagination">{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">Anterior</a>{% endif %}<span>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Siguiente</a>{% endif %}</div>{% endif %}</section>
+{% endblock %}

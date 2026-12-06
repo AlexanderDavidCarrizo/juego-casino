@@ -1,0 +1,13 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Cuenta protegida · Oro Negro{% endblock %}
+{% block content %}
+<section class="form-card card">
+  <p class="eyebrow">CONFIGURACIÓN COMPLETA</p>
+  <h1>La verificación en dos pasos está activa</h1>
+  <p class="muted">Guardá códigos de respaldo desde la sección de seguridad de tu perfil para recuperar el acceso si perdés el dispositivo.</p>
+  <div class="form-actions">
+    <a class="button primary" href="{% url 'two_factor:profile' %}">Ver seguridad de la cuenta</a>
+    <a class="button secondary" href="{% url 'accounts:home' %}">Ir al panel</a>
+  </div>
+</section>
+{% endblock %}

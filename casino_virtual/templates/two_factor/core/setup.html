@@ -1,0 +1,34 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Configurar acceso seguro · Oro Negro{% endblock %}
+{% block content %}
+<section class="form-card card">
+  <p class="eyebrow">PROTECCIÓN DE CUENTA</p>
+  <h1>Activá la verificación en dos pasos</h1>
+  {% if wizard.steps.current == 'welcome' %}
+    <p class="muted">Para gestionar cuentas y fichas necesitás una app autenticadora que genere códigos temporales.</p>
+  {% elif wizard.steps.current == 'method' %}
+    <p class="muted">Elegí el método para generar los códigos.</p>
+  {% elif wizard.steps.current == 'generator' %}
+    <p class="muted">Escaneá el QR con tu app autenticadora y escribí el código que muestra.</p>
+    <p><img src="{{ QR_URL }}" alt="QR para configurar la app autenticadora" width="220" height="220"></p>
+    <p class="muted">Si no podés escanearlo, ingresá esta clave manualmente. Guardala en un lugar protegido:</p>
+    <p><code>{{ secret_key }}</code></p>
+  {% endif %}
+  <form action="" method="post" class="stack-form">
+    {% csrf_token %}
+    {{ wizard.management_form }}
+    {% if wizard.form.non_field_errors %}<div class="form-errors">{{ wizard.form.non_field_errors }}</div>{% endif %}
+    {% for hidden_field in wizard.form.hidden_fields %}{{ hidden_field }}{% endfor %}
+    {% for field in wizard.form.visible_fields %}
+      <div class="field">
+        <label for="{{ field.id_for_label }}">{% if field.name == 'token' %}Código de la app{% else %}{{ field.label }}{% endif %}</label>
+        {{ field }}{{ field.errors }}
+      </div>
+    {% endfor %}
+    <div class="form-actions">
+      {% if wizard.steps.prev %}<button class="button secondary" name="wizard_goto_step" type="submit" value="{{ wizard.steps.prev }}">Volver</button>{% endif %}
+      <button class="button primary" type="submit">{% if wizard.steps.current == 'generator' %}Verificar y activar{% else %}Continuar{% endif %}</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

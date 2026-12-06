@@ -1,0 +1,17 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Revisar solicitud · Oro Negro{% endblock %}
+{% block content %}
+<section class="form-card card">
+  <p class="eyebrow">{% if kind == 'deposit' %}CARGA{% else %}RETIRO{% endif %} · {{ chip_request.get_status_display|upper }}</p>
+  <h1>{{ chip_request.player.username }}</h1>
+  <p class="muted">{{ chip_request.amount }} fichas · recibida {{ chip_request.created_at|date:'d/m/Y H:i' }}</p>
+  {% if chip_request.review_note %}<p class="callout">{{ chip_request.review_note }}</p>{% endif %}
+  {% if form.fields.action.choices %}
+    <form method="post" class="stack-form">
+      {% csrf_token %}
+      {% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
+      <div class="form-actions"><button class="button primary" type="submit">Guardar decisión</button><a class="button secondary" href="{% url 'requests_manager:manage' %}">Volver</a></div>
+    </form>
+  {% else %}<p class="muted">Esta solicitud ya está cerrada.</p><a class="button secondary" href="{% url 'requests_manager:manage' %}">Volver</a>{% endif %}
+</section>
+{% endblock %}

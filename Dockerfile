@@ -17,6 +17,7 @@ RUN pip install --upgrade pip \
 
 COPY casino_virtual /app/casino_virtual
 COPY scripts /app/scripts
+COPY tests /app/tests
 RUN mkdir -p /app/casino_virtual/staticfiles \
     && chown -R app:app /app
 

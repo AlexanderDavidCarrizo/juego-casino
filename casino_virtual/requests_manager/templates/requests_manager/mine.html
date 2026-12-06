@@ -1,0 +1,22 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Solicitudes · Oro Negro{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">FICHAS FICTICIAS</p><h1>Mis solicitudes</h1><p class="muted">Las cargas y retiros externos se gestionan fuera de la plataforma.</p></div>
+  <div class="form-actions"><a class="button primary" href="{% url 'requests_manager:create_deposit' %}">Pedir carga</a><a class="button secondary" href="{% url 'requests_manager:create_withdrawal' %}">Pedir retiro</a></div>
+</div>
+<section class="card ledger-card">
+  <div class="section-heading"><h2>Cargas</h2></div>
+  <div class="table-scroll"><table><thead><tr><th>Fecha</th><th>Fichas</th><th>Estado</th><th>Nota</th><th></th></tr></thead><tbody>
+    {% for item in deposits %}<tr><td>{{ item.created_at|date:'d/m/Y H:i' }}</td><td>{{ item.amount }}</td><td>{{ item.get_status_display }}</td><td>{{ item.review_note|default:'—' }}</td><td>{% if item.status == 'pending' or item.status == 'approved' %}<form method="post" action="{% url 'requests_manager:cancel_deposit' item.pk %}">{% csrf_token %}<button class="link-button danger-link" type="submit">Cancelar</button></form>{% endif %}</td></tr>
+    {% empty %}<tr><td class="empty" colspan="5">No tenés solicitudes de carga.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<section class="card ledger-card request-section">
+  <div class="section-heading"><h2>Retiros</h2></div>
+  <div class="table-scroll"><table><thead><tr><th>Fecha</th><th>Fichas</th><th>Estado</th><th>Nota</th><th></th></tr></thead><tbody>
+    {% for item in withdrawals %}<tr><td>{{ item.created_at|date:'d/m/Y H:i' }}</td><td>{{ item.amount }}</td><td>{{ item.get_status_display }}</td><td>{{ item.review_note|default:'—' }}</td><td>{% if item.status == 'pending' or item.status == 'approved' %}<form method="post" action="{% url 'requests_manager:cancel_withdrawal' item.pk %}">{% csrf_token %}<button class="link-button danger-link" type="submit">Cancelar y devolver fichas</button></form>{% endif %}</td></tr>
+    {% empty %}<tr><td class="empty" colspan="5">No tenés solicitudes de retiro.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

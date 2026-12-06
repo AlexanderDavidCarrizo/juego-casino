@@ -1,0 +1,60 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Cuentas · Oro Negro{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">GESTIÓN</p><h1>Cuentas</h1><p class="muted">{% if user.role == 'ceo' %}Vista general del casino.{% else %}Jugadores que administrás.{% endif %}</p></div>
+  <a class="button primary" href="{% url 'accounts:create' %}">Crear cuenta</a>
+</div>
+<section class="dashboard-stats">
+  <article class="card stat-card"><span>{% if user.role == 'ceo' %}Jugadores totales{% else %}Jugadores a cargo{% endif %}</span><strong>{{ player_count }}</strong></article>
+  {% if user.role == 'ceo' %}<article class="card stat-card"><span>Administradores</span><strong>{{ admin_count }}</strong></article>{% endif %}
+  <article class="card stat-card"><span>Fichas en circulación</span><strong>{{ chips_in_circulation }}</strong></article>
+  <article class="card stat-card"><span>Solicitudes pendientes</span><strong>{{ pending_request_count }}</strong></article>
+</section>
+<section class="card table-card">
+  <div class="table-scroll"><table>
+    <thead><tr><th>Usuario</th><th>Nombre</th><th>Tipo</th><th>Saldo</th><th>Estado</th><th>Acciones</th></tr></thead>
+    <tbody>
+      {% for account in accounts %}
+        <tr>
+          <td>{{ account.username }}</td>
+          <td>{{ account.get_full_name|default:'—' }}</td>
+          <td>{{ account.get_role_display }}</td>
+          <td>{% if account.role == 'player' and account.wallet %}<a href="{% url 'wallets:account' account.pk %}">{{ account.wallet.balance }} fichas</a>{% else %}—{% endif %}</td>
+          <td><span class="status {% if account.is_active %}active{% else %}inactive{% endif %}">{% if account.is_active %}Activa{% else %}Desactivada{% endif %}</span></td>
+          <td class="actions">
+            {% if account.role != 'ceo' and account.is_active %}
+              <a href="{% url 'accounts:update' account.pk %}">Editar</a>
+              <a class="danger-link" href="{% url 'accounts:deactivate' account.pk %}">Desactivar</a>
+            {% elif account.role != 'ceo' %}
+              <span class="muted">Historial conservado</span>
+            {% else %}<span class="muted">Cuenta propietaria</span>{% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="empty">Todavía no hay cuentas para mostrar.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+<div class="dashboard-columns">
+  <section class="card ledger-card dashboard-panel">
+    <div class="section-heading"><h2>Movimientos recientes</h2><a href="{% url 'requests_manager:manage' %}">Solicitudes</a></div>
+    <div class="table-scroll"><table><thead><tr><th>Jugador</th><th>Movimiento</th><th>Fichas</th><th>Fecha</th></tr></thead><tbody>
+      {% for entry in recent_transactions %}<tr><td>{{ entry.wallet.owner.username }}</td><td>{{ entry.get_transaction_type_display }}</td><td>{{ entry.amount }}</td><td>{{ entry.created_at|date:'d/m H:i' }}</td></tr>{% empty %}<tr><td colspan="4" class="empty">Todavía no hay movimientos.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  <section class="card ledger-card dashboard-panel">
+    <div class="section-heading"><h2>Partidas recientes</h2><a href="{% url 'games:operations' %}">Ver todas</a></div>
+    <div class="table-scroll"><table><thead><tr><th>Jugador</th><th>Juego</th><th>Apuesta</th><th>Neto</th></tr></thead><tbody>
+      {% for session in recent_games %}<tr><td>{{ session.player.username }}</td><td>{{ session.game.name }}</td><td>{{ session.stake }}</td><td>{{ session.net_result }}</td></tr>{% empty %}<tr><td colspan="4" class="empty">Todavía no hay partidas.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+</div>
+<section class="card ledger-card dashboard-games">
+  <div class="section-heading"><h2>Actividad de juegos</h2><span class="muted">Resultados expresados en fichas ficticias</span></div>
+  <div class="table-scroll"><table><thead><tr><th>Juego</th><th>Estado</th><th>Partidas</th><th>Total apostado</th><th>Neto de jugadores</th></tr></thead><tbody>
+    {% for game in game_stats %}<tr><td>{{ game.name }}</td><td>{% if game.is_enabled %}Habilitado{% else %}Pausado{% endif %}</td><td>{{ game.session_count }}</td><td>{{ game.total_stake|default:0 }}</td><td>{{ game.player_net|default:0 }}</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

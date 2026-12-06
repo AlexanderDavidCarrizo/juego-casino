@@ -37,9 +37,10 @@
    ```powershell
    docker compose up --build -d
    docker compose ps
+   docker compose exec web python casino_virtual/manage.py createsuperuser
    ```
 
-   La aplicación queda en `http://localhost:8000/health/`. Para ver logs: `docker compose logs -f web backup`.
+   La aplicación queda en `http://localhost:8000/health/`. El primer superusuario es el CEO inicial. Para ver logs: `docker compose logs -f web backup`.
    Para detener los servicios: `docker compose stop`. `docker compose down` elimina los contenedores y conserva el volumen de PostgreSQL.
 
 ## Comprobar persistencia
@@ -69,10 +70,39 @@ docker compose up -d web
 
 Para una prueba de recuperación periódica, restaurá primero en una base desechable, revisá que las tablas y los datos esperados estén disponibles, y documentá fecha, archivo y resultado. No consideres probado un backup hasta haber completado una restauración.
 
+## Despliegue de Django en Vercel
+
+Vercel detecta `manage.py` y necesita `DJANGO_SECRET_KEY` durante el build y en producción. Generá claves distintas para Production y Preview con `python -c "import secrets; print(secrets.token_urlsafe(50))"` y guardalas en **Project → Settings → Environment Variables**; no las agregues al repositorio. Después de guardar variables, creá un despliegue nuevo.
+
+Para PostgreSQL, configurá `DATABASE_URL` o `POSTGRES_URL` con la cadena privada de un proveedor externo. Usá una base aislada para Preview y otra para Production; no apuntes los previews a la base de producción. Si no tenés una base de preview, no habilites deployments Preview con escritura. La configuración también admite las variables separadas `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `DB_HOST` y `DB_PORT`. En Vercel se fuerza TLS para las conexiones por URL y se deshabilita el reuso persistente de conexiones por defecto; `DB_CONN_MAX_AGE` permite cambiar ese límite.
+
+`VERCEL_URL` y `VERCEL_PROJECT_PRODUCTION_URL` se agregan automáticamente a los hosts y orígenes CSRF confiables. Agregá cualquier dominio personalizado en `DJANGO_ALLOWED_HOSTS` y `DJANGO_CSRF_TRUSTED_ORIGINS`. Las migraciones deben ejecutarse contra la base externa antes de servir la aplicación. Con el repositorio vinculado a Vercel y las dependencias instaladas localmente, ejecutá la migración de producción así:
+
+```powershell
+$env:VERCEL = "1"
+vercel env run -e production -- python casino_virtual/manage.py migrate --noinput
+```
+
+El servicio de backups de Docker Compose no se ejecuta en Vercel; configurá backups en el proveedor de PostgreSQL o un proceso programado externo.
+
 ## Seguridad operativa
+
+### Corregir `Failed to read Django application settings` en Vercel
+
+Si el log termina en `Definí DJANGO_SECRET_KEY en el entorno`, Django se detectó y Vercel está importando `config/settings.py`, pero el proyecto no tiene esa variable en el ambiente del build. No se debe quitar la validación ni agregar una clave fija al repositorio.
+
+1. Generá una clave localmente con `python -c "import secrets; print(secrets.token_urlsafe(50))"`.
+2. En Vercel abrí **Project → Settings → Environment Variables** y creá `DJANGO_SECRET_KEY` con una clave distinta en **Production** y **Preview** (también Development si usás `vercel dev`).
+3. En el mismo panel agregá `DATABASE_URL` para esos ambientes; la base de Preview debe estar aislada de Production.
+4. Guardá los cambios y creá un despliegue nuevo. Vercel aplica las variables a los builds y despliegues nuevos; los deployments anteriores no se actualizan.
+
+La variable debe estar disponible durante el build porque Vercel ejecuta `manage.py` para descubrir los settings y la aplicación WSGI. El mensaje mostrado no indica un problema en `manage.py`: falta la variable configurada en Vercel. La clave nunca debe copiarse a Git ni a un archivo público.
+
+- [Guía oficial de Django en Vercel](https://vercel.com/docs/frameworks/full-stack/django)
+- [Variables de entorno en Vercel](https://vercel.com/docs/environment-variables)
 
 - No publiques `.env`, la clave de cifrado ni los dumps descifrados.
 - Usá un destino externo al servidor para las copias fuera del sitio; montarlo en otra ruta del mismo disco no protege ante la pérdida de ese disco.
 - Restringí el acceso al destino externo y conservá la clave de cifrado en un gestor de secretos separado.
-- Antes de exponer el servicio, configurá `DJANGO_DEBUG=false`, los hosts y orígenes HTTPS reales, TLS en el proxy y una política de almacenamiento de claves. HSTS se habilita mediante `DJANGO_SECURE_HSTS_SECONDS` cuando HTTPS esté confirmado.
+- Antes de exponer el servicio, configurá `DJANGO_DEBUG=false`, los hosts y orígenes HTTPS reales, TLS en el proxy y una política de almacenamiento de claves. En Vercel, `VERCEL=1` activa redirección HTTPS y HSTS de un año por defecto; `DJANGO_SECURE_SSL_REDIRECT` y `DJANGO_SECURE_HSTS_SECONDS` permiten ajustar esos valores. En otros hosts, activá HSTS solo después de confirmar HTTPS.
 

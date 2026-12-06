@@ -1,0 +1,26 @@
+{% extends 'accounts/base.html' %}
+{% load static %}
+{% block title %}Resultado · Oro Negro{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'games/games.css' %}">{% endblock %}
+{% block content %}
+{% with result=session.result.outcome %}
+<section class="result-card card {% if session.bet.won %}result-win{% else %}result-loss{% endif %}">
+  <p class="eyebrow">{{ session.game.name|upper }} · PARTIDA {{ session.pk|slice:':8' }}</p>
+  <h1>{% if session.bet.won %}¡Salió bien!{% else %}Esta vez no{% endif %}</h1>
+  {% if session.game.code == 'roulette' %}
+    <div class="result-orb roulette-result"><span>{{ result.number }}</span></div>
+  {% elif session.game.code == 'slots' %}
+    <div class="slot-machine result-slots">{% for symbol in result.reels %}<span class="reel-symbol">{% if symbol == 'seven' %}7{% elif symbol == 'diamond' %}◆{% elif symbol == 'star' %}★{% elif symbol == 'bell' %}🔔{% elif symbol == 'cherry' %}🍒{% else %}🍋{% endif %}</span>{% endfor %}</div>
+  {% else %}
+    <div class="dice-table result-dice">{% for die in result.dice %}<span class="die">{{ die }}</span>{% endfor %}<strong>= {{ result.total }}</strong></div>
+  {% endif %}
+  <div class="result-stats">
+    <div><span>Tu apuesta</span><strong>{{ session.stake }} fichas</strong></div>
+    <div><span>Premio acreditado</span><strong>{{ session.payout }} fichas</strong></div>
+    <div><span>Resultado neto</span><strong>{% if session.net_result > 0 %}+{% endif %}{{ session.net_result }} fichas</strong></div>
+  </div>
+  <p class="muted">Selección: {{ session.bet.get_bet_type_display|default:session.bet.bet_type }} · {{ session.bet.selection }}</p>
+  <div class="form-actions result-actions"><a class="button primary" href="{% url 'games:play' session.game.code %}">Jugar otra vez</a><a class="button secondary" href="{% url 'games:history' %}">Ver historial</a></div>
+</section>
+{% endwith %}
+{% endblock %}

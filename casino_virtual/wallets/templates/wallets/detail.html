@@ -1,0 +1,38 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Billetera · Oro Negro{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">BILLETERA</p>
+    <h1>{% if user.role == 'player' %}Mis fichas{% else %}{{ wallet.owner.username }}{% endif %}</h1>
+    <p class="muted">Fichas virtuales sin valor monetario.</p>
+  </div>
+  {% if can_adjust %}<a class="button primary" href="{% url 'wallets:adjust' wallet.owner_id %}">Ajustar saldo</a>{% else %}<div class="form-actions"><a class="button secondary" href="{% url 'requests_manager:create_deposit' %}">Solicitar carga</a><a class="button secondary" href="{% url 'requests_manager:create_withdrawal' %}">Solicitar retiro</a></div>{% endif %}
+</div>
+<section class="wallet-grid">
+  <article class="card balance-card"><p class="eyebrow">DISPONIBLE</p><strong>{{ wallet.balance }} <span>fichas</span></strong></article>
+  <article class="card balance-card"><p class="eyebrow">RESERVADO</p><strong>{{ wallet.reserved }} <span>fichas</span></strong></article>
+  <article class="card stat-card"><span>Total apostado</span><strong>{{ wallet.total_bet }}</strong></article>
+  <article class="card stat-card"><span>Total ganado</span><strong>{{ wallet.total_won }}</strong></article>
+  <article class="card stat-card"><span>Total perdido</span><strong>{{ wallet.total_lost }}</strong></article>
+</section>
+<section class="card ledger-card">
+  <div class="section-heading"><h2>Movimientos</h2><span class="muted">Historial de solo lectura</span></div>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Fecha</th><th>Movimiento</th><th>Cantidad</th><th>Saldo</th><th>Realizado por</th><th>Motivo</th></tr></thead>
+    <tbody>
+      {% for entry in transactions %}
+        <tr>
+          <td>{{ entry.created_at|date:'d/m/Y H:i' }}</td>
+          <td>{{ entry.get_transaction_type_display }}</td>
+          <td>{{ entry.amount }}</td>
+          <td>{{ entry.balance_before }} → {{ entry.balance_after }}</td>
+          <td>{% if entry.actor %}{{ entry.actor.username }}{% else %}Sistema{% endif %}</td>
+          <td>{{ entry.reason }}</td>
+        </tr>
+      {% empty %}<tr><td class="empty" colspan="6">Todavía no hay movimientos.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% if transactions.has_other_pages %}<div class="pagination">{% if transactions.has_previous %}<a href="?page={{ transactions.previous_page_number }}">Anterior</a>{% endif %}<span>Página {{ transactions.number }} de {{ transactions.paginator.num_pages }}</span>{% if transactions.has_next %}<a href="?page={{ transactions.next_page_number }}">Siguiente</a>{% endif %}</div>{% endif %}
+</section>
+{% endblock %}

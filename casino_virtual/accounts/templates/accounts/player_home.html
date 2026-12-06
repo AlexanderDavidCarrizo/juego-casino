@@ -1,0 +1,22 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Inicio · Oro Negro{% endblock %}
+{% block content %}
+<section class="welcome-card card">
+  <p class="eyebrow">BIENVENIDO</p><h1>Hola, {{ user.first_name|default:user.username }}</h1>
+  <p class="muted">Tus fichas son virtuales y no tienen valor monetario.</p>
+  <div class="home-balance"><span>Saldo disponible</span><strong>{{ wallet.balance }} <small>fichas</small></strong></div>
+  <section class="wallet-grid player-stats">
+    <article class="card stat-card"><span>Reservado</span><strong>{{ wallet.reserved }}</strong></article>
+    <article class="card stat-card"><span>Total apostado</span><strong>{{ wallet.total_bet }}</strong></article>
+    <article class="card stat-card"><span>Total ganado</span><strong>{{ wallet.total_won }}</strong></article>
+    <article class="card stat-card"><span>Total perdido</span><strong>{{ wallet.total_lost }}</strong></article>
+  </section>
+  <div class="form-actions"><a class="button primary" href="{% url 'games:home' %}">Entrar a los juegos</a><a class="button secondary" href="{% url 'wallets:mine' %}">Ver billetera</a><a class="button secondary" href="{% url 'accounts:profile' %}">Editar perfil</a></div>
+</section>
+<section class="card ledger-card player-recent">
+  <div class="section-heading"><h2>Últimas partidas</h2><a href="{% url 'games:history' %}">Ver historial</a></div>
+  <div class="table-scroll"><table><thead><tr><th>Fecha</th><th>Juego</th><th>Apuesta</th><th>Resultado</th><th>Premio</th></tr></thead><tbody>
+    {% for session in recent_games %}<tr><td>{{ session.played_at|date:'d/m/Y H:i' }}</td><td>{{ session.game.name }}</td><td>{{ session.stake }}</td><td>{% if session.bet.won %}Ganada{% else %}Perdida{% endif %}</td><td>{{ session.payout }}</td></tr>{% empty %}<tr><td class="empty" colspan="5">Todavía no jugaste.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

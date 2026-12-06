@@ -1,0 +1,23 @@
+{% extends 'accounts/base.html' %}
+{% load static %}
+{% block title %}Juegos · Oro Negro{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'games/games.css' %}">{% endblock %}
+{% block content %}
+<section class="casino-hero card">
+  <div><p class="eyebrow">FICHAS FICTICIAS · JUEGO INDIVIDUAL</p><h1>Elegí tu mesa</h1><p class="muted">Cada resultado se genera y se liquida en el servidor. Tus fichas no tienen valor monetario.</p></div>
+  <div class="hero-balance"><span>Saldo disponible</span><strong>{{ wallet.balance|floatformat:0 }} <small>fichas</small></strong><a href="{% url 'wallets:mine' %}">Ver movimientos</a></div>
+</section>
+<section class="game-grid" aria-label="Juegos disponibles">
+  {% for game in games %}
+    <article class="game-card card game-{{ game.code }}">
+      <div class="game-icon" aria-hidden="true">{{ game.icon }}</div>
+      <p class="eyebrow">{{ game.eyebrow }}</p><h2>{{ game.title }}</h2>
+      <p class="muted">{{ game.description }}</p>
+      <a class="button primary" href="{% url 'games:play' game.code %}">Jugar ahora</a>
+    </article>
+  {% empty %}
+    <p class="card empty-game">En este momento no hay juegos habilitados.</p>
+  {% endfor %}
+</section>
+<section class="callout game-callout">Apostá con responsabilidad. Esta plataforma solo utiliza fichas ficticias y no procesa pagos ni retiros reales.</section>
+{% endblock %}

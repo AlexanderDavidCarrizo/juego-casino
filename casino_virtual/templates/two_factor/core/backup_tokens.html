@@ -1,0 +1,16 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Códigos de respaldo · Oro Negro{% endblock %}
+{% block content %}
+<section class="form-card card">
+  <p class="eyebrow">RECUPERACIÓN DE CUENTA</p>
+  <h1>Códigos de respaldo</h1>
+  <p class="muted">Cada código funciona una sola vez. Guardalos fuera de este dispositivo y no los compartas.</p>
+  {% if device.token_set.count %}
+    <ul>{% for token in device.token_set.all %}<li><code>{{ token.token }}</code></li>{% endfor %}</ul>
+  {% else %}
+    <p class="muted">Todavía no hay códigos activos.</p>
+  {% endif %}
+  <form method="post" class="form-actions">{% csrf_token %}{{ form.as_p }}<button class="button primary" type="submit">Generar códigos nuevos</button></form>
+  <p class="muted"><a href="{% url 'two_factor:profile' %}">Volver a seguridad</a></p>
+</section>
+{% endblock %}
